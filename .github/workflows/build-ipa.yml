@@ -1,0 +1,54 @@
+name: Build unsigned IPA
+
+on:
+  push:
+    branches: [main, master]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate Xcode project
+        working-directory: ios
+        run: xcodegen generate
+
+      - name: Build app (unsigned)
+        working-directory: ios
+        run: |
+          set -o pipefail
+          xcodebuild \
+            -project USBVault.xcodeproj \
+            -scheme USBVault \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            build 2>&1 | tee build.log
+
+      - name: Package unsigned IPA
+        working-directory: ios
+        run: |
+          APP="build/Build/Products/Release-iphoneos/USBVault.app"
+          test -d "$APP"
+          rm -rf Payload USBVault-unsigned.ipa
+          mkdir Payload
+          cp -R "$APP" Payload/
+          zip -qry USBVault-unsigned.ipa Payload
+          ls -lh USBVault-unsigned.ipa
+
+      - name: Upload IPA artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: USBVault-unsigned-ipa
+          path: ios/USBVault-unsigned.ipa
+          if-no-files-found: error
