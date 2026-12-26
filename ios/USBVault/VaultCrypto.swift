@@ -217,7 +217,7 @@ enum VaultCrypto {
             let tag = try readExactly(handle, VaultCrypto.tagLength)
             let nonceData = prefix + be32(UInt32(index))
             let nonce = try AES.GCM.Nonce(data: nonceData)
-            let aad = VaultCrypto.makeAAD(header: header, index: index, final: index == totalChunks - 1)
+            let aad = makeAAD(header: header, index: index, final: index == totalChunks - 1)
             let box = try AES.GCM.SealedBox(nonce: nonce, ciphertext: ciphertext, tag: tag)
             do {
                 let plain = try AES.GCM.open(box, using: key, authenticating: aad)

@@ -1,6 +1,38 @@
 import SwiftUI
+import QuickLook
 import UniformTypeIdentifiers
 import Foundation
+
+struct PreviewItem: Identifiable {
+    let id = UUID()
+    let url: URL
+}
+
+struct QuickLookView: UIViewControllerRepresentable {
+    let url: URL
+
+    func makeCoordinator() -> Coordinator { Coordinator(url: url) }
+
+    func makeUIViewController(context: Context) -> QLPreviewController {
+        let controller = QLPreviewController()
+        controller.dataSource = context.coordinator
+        return controller
+    }
+
+    func updateUIViewController(_ controller: QLPreviewController, context: Context) {
+        context.coordinator.url = url
+        controller.reloadData()
+    }
+
+    final class Coordinator: NSObject, QLPreviewControllerDataSource {
+        var url: URL
+        init(url: URL) { self.url = url }
+        func numberOfPreviewItems(in controller: QLPreviewController) -> Int { 1 }
+        func previewController(_ controller: QLPreviewController, previewItemAt index: Int) -> QLPreviewItem {
+            url as NSURL
+        }
+    }
+}
 
 struct FileItem: Identifiable, Hashable {
     let id: String
@@ -19,7 +51,7 @@ struct ContentView: View {
     @State private var files: [FileItem] = []
     @State private var showFolderPicker = false
     @State private var showImportPicker = false
-    @State private var previewURL: URL?
+    @State private var previewItem: PreviewItem?
     @State private var sessionPassword = ""
     @State private var errorText = ""
     @State private var showError = false
@@ -76,7 +108,9 @@ struct ContentView: View {
                       allowsMultipleSelection: true) { result in
             handleImportResult(result)
         }
-        .quickLookPreview($previewURL)
+        .sheet(item: $previewItem) { item in
+            QuickLookView(url: item.url)
+        }
         .alert("出错了", isPresented: $showError) {
             Button("好", role: .cancel) {}
         } message: {
@@ -207,7 +241,7 @@ struct ContentView: View {
             } else {
                 ForEach(files) { item in
                     Button {
-                        previewURL = item.url
+                        previewItem = PreviewItem(url: item.url)
                     } label: {
                         HStack {
                             Image(systemName: "doc")
